@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Savage Overdrive - Online Battle</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff0055;
+            --purple-neon: #bc13fe;
+            --bg-dark: #05060a;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            /* النقط اللي طلبتها بالظبط */
+            background-image: radial-gradient(var(--purple-neon) 0.5px, transparent 0.5px);
+            background-size: 30px 30px;
+            color: white; font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100vh; margin: 0; overflow: hidden;
+        }
+
+        .container {
+            background: var(--glass);
+            padding: 30px; border-radius: 20px;
+            backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1);
+            text-align: center; box-shadow: 0 0 40px rgba(188, 19, 254, 0.2);
+            width: 320px;
+        }
+
+        h1 { font-size: 1.8rem; text-transform: uppercase; letter-spacing: 4px; color: #fff; text-shadow: 0 0 15px var(--purple-neon); margin-bottom: 30px; }
+
+        .btn-main {
+            width: 100%; padding: 15px; margin: 10px 0;
+            background: transparent; border: 2px solid var(--purple-neon);
+            color: white; border-radius: 12px; cursor: pointer;
+            font-weight: 900; transition: 0.3s; letter-spacing: 1px;
+        }
+
+        .btn-main:hover { background: var(--purple-neon); box-shadow: 0 0 30px var(--purple-neon); transform: scale(1.02); }
+
+        .join-box { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; }
+
+        input {
+            background: rgba(255,255,255,0.05); border: 1px solid var(--neon-blue);
+            padding: 12px; border-radius: 10px; color: white; text-align: center;
+            font-size: 1.2rem; outline: none; transition: 0.3s;
+        }
+
+        #room-id-display { font-size: 4rem; color: var(--neon-pink); font-weight: 900; margin: 20px 0; text-shadow: 0 0 25px var(--neon-pink); }
+
+        /* بورد اللعبة */
+        #game-screen { display: none; text-align: center; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 350px; }
+        .macro { background: var(--glass); display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; position: relative; border: 1px solid rgba(255,255,255,0.1); }
+        .active-macro { border-color: var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); }
+        .micro { background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; height: 35px; font-weight: bold; cursor: pointer; }
+        .color-X { color: var(--neon-pink); text-shadow: 0 0 5px var(--neon-pink); }
+        .color-O { color: var(--neon-blue); text-shadow: 0 0 5px var(--neon-blue); }
+        .winner-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 3.5rem; background: rgba(5,6,10,0.85); z-index: 10; font-weight: 900; }
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen" class="container">
+        <h1>Online Battle</h1>
+        <button class="btn-main" onclick="createRoom()">Create Room</button>
+        <div class="join-box">
+            <input type="number" id="room-input" placeholder="0000">
+            <button class="btn-main" style="border-color: var(--neon-blue);" onclick="joinRoom()">Join Match</button>
+        </div>
+    </div>
+
+    <div id="wait-screen" class="container" style="display: none;">
+        <h1 style="font-size: 1.2rem;">Room Code</h1>
+        <div id="room-id-display">....</div>
+        <p style="opacity: 0.7;">Waiting for friend...</p>
+        <button class="btn-main" onclick="location.reload()" style="border-color: #555;">Back</button>
+    </div>
+
+    <div id="game-screen">
+        <div id="turn-indicator" style="margin-bottom: 20px; font-size: 1.5rem; font-weight: 900;">Connecting...</div>
+        <div class="grid" id="main-grid"></div>
+    </div>
+
+    <script>
+      // 1. أول حاجة بنعملها بنقرأ الرابط (URL) ونشوف المود المطلوب إيه
+const urlParams = new URLSearchParams(window.location.search);
+const currentMode = urlParams.get('mode'); // هيطلع لك 'mystery' أو 'nomad' أو 'classic'
+
+// 2. متغيرات اللعبة اللي هتتغير بناءً على المود
+let isMystery = false;
+let isNomad = false;
+
+// 3. نطبق الإعدادات بناءً على الاختيار
+if (currentMode === 'mystery') {
+    isMystery = true;
+    console.log("تم تفعيل مود الميستري أونلاين!");
+    // هنا تنادي الدالة اللي بتبدأ ظهور الصناديق
+} else if (currentMode === 'nomad') {
+    isNomad = true;
+    console.log("تم تفعيل مود النوماد أونلاين!");
+    // هنا تخلي السيستم يسمح بـ 3 علامات بس لكل لاعب
+}
+
+// 4. مثال بسيط لاستخدامها جوه اللعبة:
+function handleCellClick(cellIndex) {
+    if (isNomad) {
+        // قوانين النوماد: لو عنده 3 علامات، لازم يحرك واحدة
+        if (playerMarks.length >= 3) {
+            moveMark(cellIndex); 
+            return;
+        }
+    }
+    
+    // اللعب العادي...
+}
+
+        // إعدادات Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyCtDlSEnVV26SryyLZmzBlWxu0uA4IPiUE",
+            authDomain: "omarfarid-1af0c.firebaseapp.com",
+            databaseURL: "https://omarfarid-1af0c-default-rtdb.firebaseio.com",
+            projectId: "omarfarid-1af0c",
+            storageBucket: "omarfarid-1af0c.firebasestorage.app",
+            messagingSenderId: "1026936277627",
+            appId: "1:1026936277627:web:30e2ed7b571cf96952b0de"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let gameID = null, myRole = null;
+        let board = Array.from({length: 9}, () => Array(9).fill(''));
+        let winners = Array(9).fill('');
+        let nextMacro = -1;
+
+        // دالة إنشاء الغرفة
+        function createRoom() {
+            gameID = Math.floor(1000 + Math.random() * 9000).toString();
+            myRole = 'X';
+            
+            // إظهار الكود في الشاشة فوراً
+            document.getElementById('menu-screen').style.display = 'none';
+            document.getElementById('wait-screen').style.display = 'block';
+            document.getElementById('room-id-display').innerText = gameID;
+
+            db.ref('rooms/' + gameID).set({
+                turn: 'X',
+                board: board,
+                winners: winners,
+                nextMacro: -1,
+                status: 'waiting'
+            }).then(() => {
+                startListening();
+            });
+        }
+
+        // دالة الانضمام
+        function joinRoom() {
+            gameID = document.getElementById('room-input').value;
+            if(!gameID) return alert("Enter Code!");
+            myRole = 'O';
+            db.ref('rooms/' + gameID).update({ status: 'playing' });
+            startListening();
+        }
+
+        function startListening() {
+            db.ref('rooms/' + gameID).on('value', (snapshot) => {
+                const data = snapshot.val();
+                if(!data) return;
+                
+                if(data.status === 'playing') {
+                    document.getElementById('menu-screen').style.display = 'none';
+                    document.getElementById('wait-screen').style.display = 'none';
+                    document.getElementById('game-screen').style.display = 'block';
+                }
+                render(data);
+            });
+        }
+
+        function render(data) {
+            const g = document.getElementById('main-grid');
+            const t = document.getElementById('turn-indicator');
+            g.innerHTML = '';
+            
+            t.innerText = data.turn === myRole ? "YOUR TURN" : "ENEMY TURN";
+            t.style.color = data.turn === 'X' ? 'var(--neon-pink)' : 'var(--neon-blue)';
+
+            for(let i=0; i<9; i++) {
+                const m = document.createElement('div');
+                m.className = `macro ${ (data.nextMacro === i || data.nextMacro === -1) && data.winners[i] === '' ? 'active-macro' : ''}`;
+                
+                if(data.winners[i]) {
+                    const w = document.createElement('div');
+                    w.className = `winner-layer color-${data.winners[i]}`;
+                    w.innerText = data.winners[i];
+                    m.appendChild(w);
+                }
+
+                for(let j=0; j<9; j++) {
+                    const mi = document.createElement('div');
+                    mi.className = `micro color-${data.board[i][j]}`;
+                    mi.innerText = data.board[i][j];
+                    mi.onclick = () => playMove(i, j, data);
+                    m.appendChild(mi);
+                }
+                g.appendChild(m);
+            }
+        }
+
+        function playMove(mac, mic, data) {
+            if(data.turn !== myRole || data.board[mac][mic] !== '' || (data.nextMacro !== -1 && data.nextMacro !== mac) || data.winners[mac] !== '') return;
+            
+            data.board[mac][mic] = myRole;
+            if(checkWin(data.board[mac], myRole)) data.winners[mac] = myRole;
+            
+            let n = (data.winners[mic] === '' && data.board[mic].includes('')) ? mic : -1;
+            
+            db.ref('rooms/' + gameID).update({
+                board: data.board,
+                winners: data.winners,
+                nextMacro: n,
+                turn: myRole === 'X' ? 'O' : 'X'
+            });
+        }
+
+        function checkWin(b, p) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return lines.some(l => l.every(i => b[i] === p));
+        }
+    </script>
+</body>
+</html>

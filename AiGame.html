@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate XO - The Savage Engine</title>
+    <style>
+        :root {
+            --neon-blue: #50a;
+            --neon-pink: #ffff;
+            --bg-dark: #05060a;
+            --danger: #ff0000;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(rgba(0, 243, 255, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+            color: white; font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100vh; margin: 0; overflow: hidden;
+            transition: background 0.3s ease;
+        }
+
+        @keyframes ultraShake {
+            0% { transform: translate(0,0); }
+            10% { transform: translate(-5px, -5px); }
+            30% { transform: translate(5px, 5px); }
+            50% { transform: translate(-5px, 5px); }
+            70% { transform: translate(5px, -5px); }
+            100% { transform: translate(0,0); }
+        }
+        .blunder-active { 
+            animation: ultraShake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+            background-color: rgba(255, 0, 0, 0.15) !important;
+        }
+
+        .live-commentary {
+            height: 50px; font-size: 1.4rem; font-weight: 900;
+            text-align: center; margin-bottom: 15px;
+            text-shadow: 0 0 15px var(--neon-blue);
+            transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .stage {
+            position: relative; width: 350px; height: 350px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .line { position: absolute; background: var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); z-index: 1; border-radius: 10px; }
+        .v-line { width: 4px; height: 0; top: 0; animation: drawV 0.8s forwards; }
+        .h-line { height: 4px; width: 0; left: 0; animation: drawH 0.8s forwards; }
+        .v1 { left: 33.3%; animation-delay: 0.5s; }
+        .v2 { left: 66.6%; animation-delay: 1.2s; }
+        .h1 { top: 33.3%; animation-delay: 1.9s; }
+        .h2 { top: 66.6%; animation-delay: 2.6s; }
+
+        @keyframes drawV { to { height: 100%; } }
+        @keyframes drawH { to { width: 100%; } }
+
+        .game-grid {
+            position: absolute; display: grid; grid-template-columns: repeat(3, 105px);
+            grid-template-rows: repeat(3, 105px); gap: 12px; z-index: 10;
+            opacity: 0; animation: fadeIn 0.8s forwards; animation-delay: 3.5s;
+        }
+
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        .macro-cell {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 5px;
+            border-radius: 10px; position: relative; border: 2px solid transparent; transition: 0.3s;
+        }
+
+        .big-symbol {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 70px; font-weight: bold; z-index: 20;
+            background: rgba(5, 6, 10, 0.8); border-radius: 8px;
+            animation: popSymbol 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popSymbol { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .active-macro { 
+            border: 2px solid var(--neon-pink) !important; 
+            box-shadow: 0 0 25px var(--neon-pink);
+        }
+
+        .micro-cell {
+            background: #111421; width: 100%; height: 100%; display: flex; align-items: center;
+            justify-content: center; font-size: 16px; font-weight: bold; cursor: pointer;
+            border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);
+            transform: scale(0); animation: popIn 0.4s forwards;
+        }
+        @keyframes popIn { to { transform: scale(1); } }
+
+        .color-X { color: var(--neon-pink); text-shadow: 0 0 10px var(--neon-pink); }
+        .color-O { color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); }
+
+        #analysisModal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95); z-index: 100; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            backdrop-filter: blur(15px);
+        }
+        .analysis-card { background: #1a1d2e; padding: 40px; border-radius: 25px; border: 2px solid var(--neon-blue); text-align: center; }
+        
+        .modal-btns-container { display: flex; gap: 15px; justify-content: center; margin-top: 25px; }
+        .btn-action {
+            padding: 12px 25px; border: 2px solid var(--neon-blue); background: transparent;
+            color: white; border-radius: 10px; cursor: pointer; font-weight: bold;
+            transition: 0.3s; text-decoration: none; font-size: 0.9rem;
+            display: inline-block;
+        }
+        .btn-action:hover { background: var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); }
+        .btn-rematch { background: var(--neon-pink); border: none; color: black; }
+    </style>
+</head>
+<body>
+
+    <div class="live-commentary" id="commentary">INITIALIZING...</div>
+
+    <div class="stage">
+        <div class="line v-line v1"></div>
+        <div class="line v-line v2"></div>
+        <div class="line h-line h1"></div>
+        <div class="line h-line h2"></div>
+        <div class="game-grid" id="mainGrid"></div>
+    </div>
+
+    <div id="analysisModal">
+        <div class="analysis-card">
+            <h1 id="winStatus" style="font-size: 2.5rem;">GAME OVER</h1>
+            <div style="margin: 20px 0;">
+                <p>X Accuracy: <span id="scoreX" class="color-X" style="font-size: 2rem;">0%</span></p>
+                <p>O Accuracy: <span id="scoreO" class="color-O" style="font-size: 2rem;">0%</span></p>
+            </div>
+            <p id="matchCommentary" style="color: var(--neon-blue); font-weight: bold; margin-bottom: 20px;"></p>
+            
+            <div class="modal-btns-container">
+                <button class="btn-action btn-rematch" id="playAgainBtn">PLAY AGAIN</button>
+                <button class="btn-action" id="mainMenuBtn">MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const difficulty = urlParams.get('diff') || 'beginner';
+        const isAI = urlParams.get('mode') === 'ai';
+        const hitSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3');
+        hitSound.volume = 0.5;
+
+        // Navigation Controls
+        document.getElementById('playAgainBtn').onclick = () => location.reload();
+        document.getElementById('mainMenuBtn').onclick = () => window.location.href = 'Bbb.html';
+
+        const grid = document.getElementById('mainGrid');
+        const comm = document.getElementById('commentary');
+        let currentPlayer = 'X', nextMacro = -1, gameOver = false;
+        let board = Array.from({length: 9}, () => Array(9).fill(''));
+        let winners = Array(9).fill('');
+        let stats = { X: { moves: 0, brilliant: 0, blunders: 0 }, O: { moves: 0, brilliant: 0, blunders: 0 } };
+
+        const messages = {
+            start: ["LET'S SEE WHAT YOU GOT!", "SHOW ME YOUR BEST!", "X STARTS THE CHAOS"],
+            normal: ["Nice move.", "Simple, yet effective.", "I see you...", "Developing the board."],
+            brilliant: ["!! GENIUS MOVE!", "X IS COOKING!", "O IS ON FIRE!", "UNSTOPPABLE!"],
+            blunder: ["?? WHAT WAS THAT?!", "CARDIAC ARREST!", "YOU GAVE IT AWAY!", "R.I.P LOGIC!"],
+            danger: ["One move left...", "Checkmate incoming?", "Someone is sweating!", "END IS NEAR!"]
+        };
+
+        function init() {
+            for (let i = 0; i < 9; i++) {
+                const macro = document.createElement('div');
+                macro.className = 'macro-cell';
+                macro.id = `m-${i}`;
+                for (let j = 0; j < 9; j++) {
+                    const micro = document.createElement('div');
+                    micro.className = 'micro-cell';
+                    micro.style.animationDelay = (3.6 + (i*0.05)) + 's';
+                    micro.onclick = () => play(i, j);
+                    macro.appendChild(micro);
+                }
+                grid.appendChild(macro);
+            }
+            setTimeout(() => { 
+                setComm(messages.start[Math.floor(Math.random()*messages.start.length)]);
+                updateUI(); 
+            }, 4000);
+        }
+
+        function setComm(text, type = 'normal') {
+            comm.innerText = text;
+            comm.style.transform = "scale(1.2)";
+            setTimeout(() => comm.style.transform = "scale(1)", 200);
+            
+            if(type === 'blunder') {
+                comm.style.color = 'var(--danger)';
+                comm.style.textShadow = '0 0 20px var(--danger)';
+            } else {
+                comm.style.color = currentPlayer === 'X' ? 'var(--neon-pink)' : 'var(--neon-blue)';
+                comm.style.textShadow = `0 0 15px ${comm.style.color}`;
+            }
+        }
+
+        function play(mac, mic) {
+            if (gameOver || board[mac][mic] !== '' || winners[mac] !== '' || (nextMacro !== -1 && nextMacro !== mac)) return;
+
+            hitSound.currentTime = 0;
+            hitSound.play().catch(() => {}); 
+
+            stats[currentPlayer].moves++;
+            let moveType = 'normal';
+            
+            // Check if player sent opponent to a macro already won (Strategic Blunder)
+            if (winners[mic] !== '') {
+                moveType = 'blunder';
+                stats[currentPlayer].blunders++;
+                triggerBlunderUI();
+            }
+
+            board[mac][mic] = currentPlayer;
+            const target = document.querySelectorAll(`#m-${mac} .micro-cell`)[mic];
+            target.innerText = currentPlayer;
+            target.className = `micro-cell color-${currentPlayer}`;
+
+            if (checkWin(board[mac], currentPlayer)) {
+                winners[mac] = currentPlayer;
+                stats[currentPlayer].brilliant++;
+                moveType = 'brilliant';
+                const macroEl = document.getElementById(`m-${mac}`);
+                const bigSymbol = document.createElement('div');
+                bigSymbol.className = `big-symbol color-${currentPlayer}`;
+                bigSymbol.innerText = currentPlayer;
+                macroEl.appendChild(bigSymbol);
+            }
+
+            if (currentPlayer === 'X') {
+                document.body.style.boxShadow = "inset 0 0 120px rgba(255, 255, 255, 0.1)"; 
+            } else {
+                document.body.style.boxShadow = "inset 0 0 120px rgba(157, 0, 255, 0.2)"; 
+            }
+
+            const pool = messages[moveType];
+            setComm(pool[Math.floor(Math.random()*pool.length)], moveType);
+
+            nextMacro = winners[mic] === '' ? mic : -1;
+            
+            if (checkWin(winners, currentPlayer)) {
+                gameOver = true;
+                setTimeout(() => showAnalysis(currentPlayer), 800);
+            } else {
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                updateUI();
+                if (isAI && currentPlayer === 'O') setTimeout(aiMove, 600);
+            }
+        }
+
+        function triggerBlunderUI() {
+            document.body.classList.add('blunder-active');
+            setTimeout(() => document.body.classList.remove('blunder-active'), 500);
+        }
+
+        function showAnalysis(winner) {
+            document.getElementById('analysisModal').style.display = 'flex';
+            document.getElementById('winStatus').innerText = winner + " REIGNS SUPREME!";
+            
+            const calc = (p) => {
+                let base = 70;
+                let bonus = stats[p].brilliant * 15;
+                let penalty = stats[p].blunders * 20;
+                return Math.max(5, Math.min(100, base + bonus - penalty));
+            };
+
+            document.getElementById('scoreX').innerText = calc('X') + "%";
+            document.getElementById('scoreO').innerText = calc('O') + "%";
+            
+            let finalMsg = winner === 'X' ? "Humanity lives to fight another day!" : "Omar Mode: Resistance is futile.";
+            document.getElementById('matchCommentary').innerText = finalMsg;
+        }
+
+        function checkWin(b, p) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return lines.some(l => l.every(i => b[i] === p));
+        }
+
+        function updateUI() {
+            document.querySelectorAll('.macro-cell').forEach((el, i) => {
+                el.classList.remove('active-macro');
+                if (!gameOver && (nextMacro === -1 || nextMacro === i) && winners[i] === '') el.classList.add('active-macro');
+            });
+        }
+
+        function aiMove() {
+            if (gameOver) return;
+            
+            let choice;
+            if (difficulty === 'omar-mode') {
+                // God Mode: Deep search
+                choice = minimax(board, winners, nextMacro, 6, -Infinity, Infinity, true).move;
+            } else {
+                let moves = [];
+                for (let i = 0; i < 9; i++) {
+                    if ((nextMacro === -1 || nextMacro === i) && winners[i] === '') {
+                        for (let j = 0; j < 9; j++) if (board[i][j] === '') moves.push({ mac: i, mic: j });
+                    }
+                }
+                
+                let skillMap = { 'beginner': 0.1, 'professional': 0.5, 'top-player': 0.8, 'legend': 0.95 };
+                let threshold = skillMap[difficulty] || 0.1;
+
+                if (Math.random() < threshold) {
+                    choice = findBestMove(moves);
+                } else {
+                    choice = moves[Math.floor(Math.random() * moves.length)];
+                }
+            }
+            
+            if (choice) play(choice.mac, choice.mic);
+        }
+
+        function findBestMove(moves) {
+            // 1. Win if possible
+            for (let m of moves) if (checkSimulatedWin(m.mac, m.mic, 'O')) return m;
+            // 2. Block player win
+            for (let m of moves) if (checkSimulatedWin(m.mac, m.mic, 'X')) return m;
+            // 3. Prefer center
+            let centers = moves.filter(m => m.mic === 4);
+            if (centers.length > 0) return centers[Math.floor(Math.random()*centers.length)];
+            
+            return moves[Math.floor(Math.random() * moves.length)];
+        }
+
+        function checkSimulatedWin(mac, mic, p) {
+            let temp = [...board[mac]];
+            temp[mic] = p;
+            return checkWin(temp, p);
+        }
+
+        function minimax(tempBoard, tempWinners, nextM, depth, alpha, beta, isMaximizing) {
+            const winStatus = checkWin(tempWinners, 'O') ? 1 : checkWin(tempWinners, 'X') ? -1 : 0;
+            if (depth === 0 || winStatus !== 0) {
+                return { score: evaluate(tempWinners, winStatus) };
+            }
+
+            let possibleMoves = [];
+            for (let i = 0; i < 9; i++) {
+                if ((nextM === -1 || nextM === i) && tempWinners[i] === '') {
+                    for (let j = 0; j < 9; j++) if (tempBoard[i][j] === '') possibleMoves.push({ mac: i, mic: j });
+                }
+            }
+
+            if (possibleMoves.length === 0) return { score: 0 };
+
+            if (isMaximizing) {
+                let maxEval = -Infinity;
+                let bestMove = possibleMoves[0];
+                for (let move of possibleMoves) {
+                    let prevBoardVal = tempBoard[move.mac][move.mic];
+                    let prevWinnerVal = tempWinners[move.mac];
+                    
+                    tempBoard[move.mac][move.mic] = 'O';
+                    if (checkWin(tempBoard[move.mac], 'O')) tempWinners[move.mac] = 'O';
+                    
+                    let ev = minimax(tempBoard, tempWinners, tempWinners[move.mic] === '' ? move.mic : -1, depth - 1, alpha, beta, false).score;
+                    
+                    tempBoard[move.mac][move.mic] = prevBoardVal;
+                    tempWinners[move.mac] = prevWinnerVal;
+
+                    if (ev > maxEval) { maxEval = ev; bestMove = move; }
+                    alpha = Math.max(alpha, ev);
+                    if (beta <= alpha) break;
+                }
+                return { score: maxEval, move: bestMove };
+            } else {
+                let minEval = Infinity;
+                let bestMove = possibleMoves[0];
+                for (let move of possibleMoves) {
+                    let prevBoardVal = tempBoard[move.mac][move.mic];
+                    let prevWinnerVal = tempWinners[move.mac];
+
+                    tempBoard[move.mac][move.mic] = 'X';
+                    if (checkWin(tempBoard[move.mac], 'X')) tempWinners[move.mac] = 'X';
+
+                    let ev = minimax(tempBoard, tempWinners, tempWinners[move.mic] === '' ? move.mic : -1, depth - 1, alpha, beta, true).score;
+
+                    tempBoard[move.mac][move.mic] = prevBoardVal;
+                    tempWinners[move.mac] = prevWinnerVal;
+
+                    if (ev < minEval) { minEval = ev; bestMove = move; }
+                    beta = Math.min(beta, ev);
+                    if (beta <= alpha) break;
+                }
+                return { score: minEval, move: bestMove };
+            }
+        }
+
+        function evaluate(w, winStatus) {
+            if (winStatus === 1) return 10000;
+            if (winStatus === -1) return -10000;
+            
+            // Positional scoring
+            const weights = [3, 2, 3, 2, 4, 2, 3, 2, 3];
+            let score = 0;
+            for(let i=0; i<9; i++) {
+                if(w[i] === 'O') score += weights[i] * 10;
+                else if(w[i] === 'X') score -= weights[i] * 10;
+            }
+            return score;
+        }
+
+        init();
+    </script>
+</body>
+</html>

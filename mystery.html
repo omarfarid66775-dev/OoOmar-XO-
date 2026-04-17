@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Savage Overdrive - Gravity & UI Update</title>
+    <style>
+        :root {
+            --neon-blue: #50a;
+            --neon-pink: #ffff;
+            --mystery-gold: #ffcc00;
+            --bg-dark: #05060a;
+            --danger: #ff0000;
+            --purple-neon: #bc13fe;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(rgba(0, 243, 255, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+            color: white; font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100vh; margin: 0; overflow: hidden;
+            box-shadow: inset 0 0 100px rgba(255, 255, 255, 0.1);
+            user-select: none; -webkit-tap-highlight-color: transparent;
+            transition: background 0.3s ease;
+        }
+
+        /* --- Stylish Timer Styles (From previous version) --- */
+        .timer-container {
+            position: fixed; top: 20px; width: 80%; max-width: 400px;
+            height: 8px; background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px; overflow: hidden; z-index: 1000; display: none;
+        }
+        #timer-bar {
+            height: 100%; width: 100%; 
+            background: var(--neon-pink); 
+            transition: width 0.1s linear, background 0.3s;
+            box-shadow: 0 0 15px var(--neon-pink);
+        }
+        .timer-text {
+            position: fixed; top: 35px; font-size: 0.8rem; font-weight: bold;
+            letter-spacing: 2px; color: rgba(255,255,255,0.5); z-index: 1000; display: none;
+        }
+
+        #timerModeModal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 3000; backdrop-filter: blur(10px);
+        }
+
+        /* Gravity Effect */
+        .gravity-lifting {
+            transform: translateY(-500px) scale(0.6) !important;
+            opacity: 0.7 !important;
+            transition: transform 1.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.8s !important;
+            z-index: 100 !important;
+        }
+        .gravity-thread {
+            position: absolute; left: 50%; top: 0; width: 2px; height: 20px;
+            background: var(--mystery-gold); transform: translate(-50%, -100%);
+            z-index: -1; opacity: 0.8; pointer-events: none;
+            box-shadow: 0 0 10px var(--mystery-gold); border-radius: 2px;
+        }
+        .gravity-highlight {
+            border: 1px solid rgba(255, 204, 0, 0.5) !important;
+            box-shadow: 0 0 15px rgba(255, 204, 0, 0.2);
+            background: rgba(255, 255, 255, 0.05) !important;
+        }
+
+        @keyframes modalEntrance {
+            from { opacity: 0; transform: scale(0.8) translateY(50px); filter: blur(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
+        }
+        @keyframes btnEntrance { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .end-card { 
+            background: #0a0b14; padding: 40px 30px; border-radius: 25px; 
+            text-align: center; width: 85%; max-width: 300px; position: relative; 
+            overflow: hidden; animation: modalEntrance 0.6s cubic-bezier(0.23, 1, 0.32, 1) both;
+        }
+        .btn-main { 
+            padding: 16px; border-radius: 12px; font-weight: 800; font-size: 1rem; 
+            cursor: pointer; border: none; text-transform: uppercase; transition: 0.3s; 
+            text-decoration: none; display: flex; align-items: center; justify-content: center; 
+            animation: btnEntrance 0.5s ease-out both;
+        }
+        .btn-play-again { background: white; color: black; animation-delay: 0.4s; }
+        .btn-menu { background: var(--glass); color: white; border: 1px solid rgba(255,255,255,0.1); animation-delay: 0.6s; }
+        
+        .lockdown-style { filter: grayscale(1) brightness(0.2); pointer-events: none !important; opacity: 0.3; border: 2px solid red !important; }
+        .swap-active-cell { border: 2px solid cyan !important; box-shadow: 0 0 15px cyan; transform: scale(1.1); }
+
+        @keyframes celebrateShake {
+            0% { transform: translate(0,0) rotate(0deg); }
+            10% { transform: translate(-10px, -10px) rotate(-1deg); }
+            30% { transform: translate(10px, 10px) rotate(1deg); }
+            50% { transform: translate(-10px, 10px) rotate(-1deg); }
+            70% { transform: translate(10px, -10px) rotate(1deg); }
+            100% { transform: translate(0,0) rotate(0deg); }
+        }
+        .celebration-active { animation: celebrateShake 0.6s ease-in-out infinite; }
+        @keyframes ultraShake {
+            0% { transform: translate(0,0); }
+            10% { transform: translate(-5px, -5px); }
+            30% { transform: translate(5px, 5px); }
+            50% { transform: translate(-5px, 5px); }
+            70% { transform: translate(5px, -5px); }
+            100% { transform: translate(0,0); }
+        }
+        .blunder-active { animation: ultraShake 0.4s both; background-color: rgba(255, 0, 0, 0.15) !important; }
+
+        .live-commentary { height: 60px; font-size: 1.8rem; font-weight: 900; text-align: center; margin-bottom: 15px; transition: 0.3s; }
+        .stage { position: relative; width: 350px; height: 350px; display: flex; align-items: center; justify-content: center; transition: 0.3s; }
+        .line { position: absolute; background: var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); z-index: 1; border-radius: 10px; }
+        .v-line { width: 4px; height: 100%; top: 0; transform: scaleY(0); animation: drawV 0.5s forwards; }
+        .h-line { height: 4px; width: 100%; left: 0; transform: scaleX(0); animation: drawH 0.5s forwards; }
+        .v1 { left: 33.3%; animation-delay: 0.1s; } .v2 { left: 66.6%; animation-delay: 0.3s; }
+        .h1 { top: 33.3%; animation-delay: 0.5s; } .h2 { top: 66.6%; animation-delay: 0.7s; }
+        @keyframes drawV { to { transform: scaleY(1); } }
+        @keyframes drawH { to { transform: scaleX(1); } }
+
+        .game-grid { position: absolute; display: grid; grid-template-columns: repeat(3, 105px); grid-template-rows: repeat(3, 105px); gap: 12px; z-index: 10; opacity: 0; animation: fadeIn 0.4s forwards 1s; }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        .macro-cell { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 5px; border-radius: 10px; position: relative; border: 2px solid transparent; background: rgba(10, 10, 20, 0.4); transition: 0.2s; }
+        .active-macro { border: 2px solid var(--neon-pink) !important; box-shadow: 0 0 20px var(--neon-pink); }
+        .micro-cell { background: #111421; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold; border-radius: 4px; border: 1px solid rgba(255,255,255,0.05); transform: scale(0); animation: popIn 0.3s forwards; transition: 0.1s; position: relative; }
+        @keyframes popIn { to { transform: scale(1); } }
+
+        .color-X { color: var(--neon-pink); text-shadow: 0 0 10px var(--neon-pink); }
+        .color-O { color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); }
+
+        .big-symbol { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 70px; font-weight: bold; z-index: 20; pointer-events: none; animation: popSymbol 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; transition: 1.2s; }
+        @keyframes popSymbol { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        #gameOverModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.95); z-index: 2000; display: none; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(15px); }
+        .end-card::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: conic-gradient(transparent, transparent, transparent, var(--purple-neon)); animation: rotateNeon 4s linear infinite; z-index: -1; }
+        .end-card::after { content: ''; position: absolute; inset: 3px; background: #0a0b14; border-radius: 22px; z-index: -1; }
+        @keyframes rotateNeon { 100% { transform: rotate(360deg); } }
+
+        .winner-name { font-size: 2.2rem; font-weight: 900; margin-bottom: 30px; position: relative; z-index: 10; }
+        .modal-btns { display: flex; flex-direction: column; gap: 15px; position: relative; z-index: 10; }
+
+        .mystery-box { background: var(--mystery-gold) !important; color: black !important; box-shadow: 0 0 20px var(--mystery-gold); animation: boxPulse 0.5s infinite alternate; z-index: 30; }
+        @keyframes boxPulse { from { transform: scale(0.95); } to { transform: scale(1.1); } }
+        #mysteryOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(8px); }
+        .virus-active-body { background: radial-gradient(circle, #400 0%, #05060a 100%) !important; box-shadow: inset 0 0 150px var(--danger) !important; }
+    </style>
+</head>
+<body id="mainBody">
+
+    <div class="timer-container" id="t-container">
+        <div id="timer-bar"></div>
+    </div>
+    <div class="timer-text" id="t-label">SHOT CLOCK: 15s</div>
+
+    <div id="timerModeModal">
+        <div class="end-card">
+            <h2 style="color: var(--mystery-gold); margin-bottom: 20px;">SELECT MODE</h2>
+            <div class="modal-btns">
+                <div class="btn-main" style="background: white; color: black;" onclick="startGame(true)">15s SHOT CLOCK</div>
+                <div class="btn-main" style="background: var(--glass); color: white; border: 1px solid rgba(255,255,255,0.1);" onclick="startGame(false)">CLASSIC (NO TIMER)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="live-commentary" id="commentary"></div>
+    <div id="moveCounter" style="margin-bottom: 10px; color: #777; font-weight: bold; opacity:0; animation: fadeIn 0.5s forwards 1.5s;">BOX SPAWNS IN: 5</div>
+
+    <div class="stage" id="gameStage">
+        <div class="line v-line v1"></div><div class="line v-line v2"></div>
+        <div class="line h-line h1"></div><div class="line h-line h2"></div>
+        <div class="game-grid" id="mainGrid"></div>
+    </div>
+
+    <div id="mysteryOverlay">
+        <div style="font-size: 5rem;">🎁</div>
+        <div id="mysteryText" style="font-size: 1.5rem; font-weight: bold; margin-top: 10px; color: var(--mystery-gold);">DECODING...</div>
+    </div>
+
+    <div id="gameOverModal">
+        <div class="end-card">
+            <div id="winStatus" class="winner-name">X DOMINATES</div>
+            <div class="modal-btns">
+                <div class="btn-main btn-play-again" onclick="window.location.reload();">Play Again</div>
+                <div class="btn-main btn-menu" onclick="window.location.href='Bbb.html';">Main Menu</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const grid = document.getElementById('mainGrid');
+        const comm = document.getElementById('commentary');
+        const counterEl = document.getElementById('moveCounter');
+        const overlay = document.getElementById('mysteryOverlay');
+        const modal = document.getElementById('gameOverModal');
+        const body = document.getElementById('mainBody');
+        const stage = document.getElementById('gameStage');
+        const tBar = document.getElementById('timer-bar');
+        const tLabel = document.getElementById('t-label');
+
+        const messages = {
+            normal: ["MAKE A MOVE", "ANALYZING...", "WATCH OUT...", "DOMINATE", "COOKING..."],
+            blunder: ["?? WHAT WAS THAT?!", "?? GAVE IT AWAY!", "?? R.I.P LOGIC!"]
+        };
+
+        let currentPlayer = 'X', nextMacro = -1, gameOver = false, moveCount = 0;
+        let virusMode = false, gravityMode = false, swapMode = false, swapQueue = [];
+        let board = Array.from({length: 9}, () => Array(9).fill(''));
+        let winners = Array(9).fill('');
+        let lockedMacros = Array(9).fill(false);
+
+        let timerActive = false, timeLeft = 15, timerId = null;
+
+        function startGame(withTimer) {
+            timerActive = withTimer;
+            document.getElementById('timerModeModal').style.display = 'none';
+            if(timerActive) {
+                document.getElementById('t-container').style.display = 'block';
+                tLabel.style.display = 'block';
+            }
+            init();
+        }
+
+        function init() {
+            for (let i = 0; i < 9; i++) {
+                const macro = document.createElement('div');
+                macro.className = 'macro-cell'; macro.id = `m-${i}`;
+                macro.addEventListener('pointerdown', (e) => {
+                    if(virusMode) { e.preventDefault(); e.stopPropagation(); stealMacro(i); }
+                }, true);
+                for (let j = 0; j < 9; j++) {
+                    const micro = document.createElement('div');
+                    micro.className = 'micro-cell';
+                    micro.onpointerdown = (e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        if (virusMode) return;
+                        if (swapMode) { selectSwap(i, j); return; }
+                        if (board[i][j] === 'BOX') openBox(i, j);
+                        else handleClick(i, j);
+                    };
+                    macro.appendChild(micro);
+                }
+                grid.appendChild(macro);
+            }
+            setTimeout(() => { 
+                updateUI(); 
+                setComm("THE CHAOS BEGINS!"); 
+                if(timerActive) resetTimer();
+            }, 1500);
+        }
+
+        function resetTimer() {
+            if(!timerActive || gameOver) return;
+            clearInterval(timerId);
+            timeLeft = 15;
+            updateTimerUI();
+            timerId = setInterval(() => {
+                if(virusMode || swapMode || gameOver) return;
+                timeLeft -= 0.1;
+                updateTimerUI();
+                if(timeLeft <= 0) { clearInterval(timerId); autoMove(); }
+            }, 100);
+        }
+
+        function updateTimerUI() {
+            const perc = (timeLeft / 15) * 100;
+            tBar.style.width = perc + "%";
+            tLabel.innerText = `SHOT CLOCK: ${Math.ceil(timeLeft)}s`;
+            if(timeLeft <= 5) {
+                tBar.style.background = "var(--danger)";
+                tBar.style.boxShadow = "0 0 15px var(--danger)";
+            } else {
+                tBar.style.background = currentPlayer === 'X' ? 'var(--neon-pink)' : 'var(--neon-blue)';
+                tBar.style.boxShadow = `0 0 15px ${currentPlayer === 'X' ? 'var(--neon-pink)' : 'var(--neon-blue)'}`;
+            }
+        }
+
+        function autoMove() {
+            let moves = [];
+            for(let i=0; i<9; i++) {
+                if((nextMacro === -1 || nextMacro === i) && winners[i] === '' && !lockedMacros[i]) {
+                    for(let j=0; j<9; j++) if(board[i][j] === '' || board[i][j] === 'BOX') moves.push({mac:i, mic:j});
+                }
+            }
+            if(moves.length > 0) {
+                let m = moves[Math.floor(Math.random()*moves.length)];
+                if(board[m.mac][m.mic] === 'BOX') openBox(m.mac, m.mic);
+                else handleClick(m.mac, m.mic);
+            }
+        }
+
+        function handleClick(mac, mic) {
+            if (gameOver || board[mac][mic] !== '' || winners[mac] !== '' || lockedMacros[mac] || (nextMacro !== -1 && nextMacro !== mac)) return;
+            let moveType = (winners[mic] !== '') ? 'blunder' : 'normal';
+            if (moveType === 'blunder') triggerBlunderUI();
+            executeMove(mac, mic, currentPlayer);
+            if (gravityMode) clearGravity();
+            moveCount++;
+            if (!gameOver) {
+                if (moveCount % 5 === 0) spawnBox();
+                currentPlayer = (currentPlayer === 'X' ? 'O' : 'X');
+                const pool = messages[moveType];
+                setComm(pool[Math.floor(Math.random()*pool.length)], moveType);
+                updateUI();
+                if(timerActive) resetTimer();
+            }
+        }
+
+        function openBox(mac, mic) {
+            clearInterval(timerId);
+            overlay.style.display = 'flex';
+            const rand = Math.random();
+            setTimeout(() => {
+                board[mac][mic] = '';
+                const el = document.querySelectorAll(`#m-${mac} .micro-cell`)[mic];
+                el.classList.remove('mystery-box'); el.innerText = '';
+                overlay.style.display = 'none';
+                let msg = "";
+                if (rand < 0.20) { msg = "VIRUS!"; activateVirus(); }
+                else if (rand < 0.40) { msg = "GRAVITY!"; activateGravity(); }
+                else if (rand < 0.60) { msg = "SWAP: PICK 2!"; swapMode = true; }
+                else if (rand < 0.80) { msg = "LOCKDOWN!"; activateLockdown(mac); }
+                else if (rand < 0.90) { msg = "PURGED!"; resetMacro(mac); currentPlayer = (currentPlayer === 'X' ? 'O' : 'X'); }
+                else { msg = "TRAP!"; executeMove(mac, mic, (currentPlayer === 'X' ? 'O' : 'X')); currentPlayer = (currentPlayer === 'X' ? 'O' : 'X'); }
+                setComm(msg, "gold"); updateUI();
+                if(timerActive && !virusMode && !swapMode) resetTimer();
+            }, 600);
+        }
+
+        function activateGravity() {
+            gravityMode = true;
+            document.querySelectorAll('.micro-cell, .big-symbol').forEach(c => {
+                if(c.innerText === 'X' || c.innerText === 'O') {
+                    c.classList.add('gravity-lifting');
+                    const thread = document.createElement('div'); thread.className = 'gravity-thread'; c.appendChild(thread);
+                }
+            });
+            updateUI(); 
+        }
+
+        function clearGravity() {
+            gravityMode = false;
+            document.querySelectorAll('.micro-cell, .big-symbol').forEach(el => {
+                el.classList.remove('gravity-lifting');
+                const t = el.querySelector('.gravity-thread'); if (t) t.remove();
+            });
+            document.querySelectorAll('.micro-cell').forEach(c => c.classList.remove('gravity-highlight'));
+        }
+
+        function selectSwap(mac, mic) {
+            const cell = document.querySelectorAll(`#m-${mac} .micro-cell`)[mic];
+            if (swapQueue.some(s => s.mac === mac && s.mic === mic)) return;
+            swapQueue.push({mac, mic, cell});
+            cell.classList.add('swap-active-cell');
+            if (swapQueue.length === 2) {
+                let s1 = swapQueue[0], s2 = swapQueue[1];
+                let temp = board[s1.mac][s1.mic];
+                board[s1.mac][s1.mic] = board[s2.mac][s2.mic];
+                board[s2.mac][s2.mic] = temp;
+                [s1, s2].forEach(s => {
+                    s.cell.innerText = board[s.mac][s.mic];
+                    s.cell.className = board[s.mac][s.mic] ? `micro-cell color-${board[s.mac][s.mic]}` : 'micro-cell';
+                    s.cell.classList.remove('swap-active-cell');
+                });
+                [s1.mac, s2.mac].forEach(mIdx => {
+                    if (winners[mIdx] === '') {
+                        if (checkWin(board[mIdx], 'X')) completeMacro(mIdx, 'X');
+                        else if (checkWin(board[mIdx], 'O')) completeMacro(mIdx, 'O');
+                    }
+                });
+                swapMode = false; swapQueue = [];
+                setComm("SWAPPED!", "gold"); updateUI();
+                if(timerActive) resetTimer();
+            }
+        }
+
+        function completeMacro(mac, player) {
+            winners[mac] = player;
+            const mEl = document.getElementById(`m-${mac}`);
+            mEl.querySelectorAll('.micro-cell').forEach(c => c.style.opacity = '0.08');
+            const bigSym = document.createElement('div');
+            bigSym.className = `big-symbol color-${player}`;
+            bigSym.innerText = player;
+            mEl.appendChild(bigSym);
+            if (checkWin(winners, player)) showEndScreen(player);
+        }
+
+        function activateLockdown(mac) {
+            lockedMacros[mac] = true;
+            document.getElementById(`m-${mac}`).classList.add('lockdown-style');
+            nextMacro = -1; 
+            setTimeout(() => {
+                lockedMacros[mac] = false;
+                document.getElementById(`m-${mac}`).classList.remove('lockdown-style');
+                updateUI();
+            }, 10000);
+        }
+
+        function executeMove(mac, mic, player) {
+            board[mac][mic] = player;
+            const cell = document.querySelectorAll(`#m-${mac} .micro-cell`)[mic];
+            cell.innerText = player; cell.className = `micro-cell color-${player}`;
+            if (checkWin(board[mac], player)) completeMacro(mac, player);
+            nextMacro = (winners[mic] === '' && !lockedMacros[mic] && board[mic].includes('')) ? mic : -1;
+        }
+
+        function activateVirus() { virusMode = true; body.classList.add('virus-active-body'); setComm("STEAL A SQUARE", "gold"); }
+
+        function stealMacro(mac) {
+            if(!virusMode) return;
+            completeMacro(mac, currentPlayer);
+            virusMode = false; body.classList.remove('virus-active-body');
+            currentPlayer = (currentPlayer === 'X' ? 'O' : 'X'); 
+            updateUI();
+            if(timerActive) resetTimer();
+        }
+
+        function resetMacro(mac) {
+            board[mac].fill('');
+            const mEl = document.getElementById(`m-${mac}`);
+            mEl.querySelectorAll('.micro-cell').forEach(c => { c.innerText = ''; c.className = 'micro-cell'; c.style.opacity = '1'; });
+            winners[mac] = ''; mEl.querySelectorAll('.big-symbol').forEach(s => s.remove());
+        }
+
+        function triggerBlunderUI() {
+            body.classList.add('blunder-active');
+            setTimeout(() => body.classList.remove('blunder-active'), 400);
+        }
+
+        function spawnBox() {
+            let empties = [];
+            for(let i=0; i<9; i++) if (winners[i] === '' && !lockedMacros[i]) for(let j=0; j<9; j++) if(board[i][j] === '') empties.push({mac:i, mic:j});
+            if(empties.length > 0) {
+                let r = empties[Math.floor(Math.random()*empties.length)];
+                board[r.mac][r.mic] = 'BOX';
+                const el = document.querySelectorAll(`#m-${r.mac} .micro-cell`)[r.mic];
+                el.classList.add('mystery-box'); el.innerText = '?';
+            }
+        }
+
+        function showEndScreen(winner) {
+            gameOver = true; clearInterval(timerId);
+            stage.classList.add('celebration-active');
+            setTimeout(() => {
+                const status = document.getElementById('winStatus');
+                status.innerText = `${winner} DOMINATES`;
+                status.style.color = winner === 'X' ? 'var(--neon-pink)' : 'var(--neon-blue)';
+                modal.style.display = 'flex';
+                stage.classList.remove('celebration-active');
+            }, 1500);
+        }
+
+        function setComm(text, type = 'normal') {
+            comm.innerText = text;
+            if(type === 'blunder') comm.style.color = 'var(--danger)';
+            else if(type === 'gold') comm.style.color = "var(--mystery-gold)";
+            else comm.style.color = currentPlayer === 'X' ? 'var(--neon-pink)' : 'var(--neon-blue)';
+        }
+
+        function checkWin(b, p) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return lines.some(l => l.every(i => b[i] === p));
+        }
+
+        function updateUI() {
+            if (gameOver) return;
+            counterEl.innerText = `BOX SPAWNS IN: ${5 - (moveCount % 5)}`;
+            document.querySelectorAll('.macro-cell').forEach((el, i) => {
+                el.classList.remove('active-macro');
+                const isAvail = !virusMode && !swapMode && (nextMacro === -1 || nextMacro === i) && winners[i] === '' && !lockedMacros[i];
+                if (isAvail) el.classList.add('active-macro');
+                if (gravityMode) {
+                    el.querySelectorAll('.micro-cell').forEach((cell, j) => {
+                        cell.classList.remove('gravity-highlight');
+                        if (isAvail && board[i][j] === '') cell.classList.add('gravity-highlight');
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate XO - The Savage Engine</title>
+   <style>
+        :root {
+            --neon-blue: #50a;
+            --neon-pink: #ffff;
+            --bg-dark: #05060a;
+            --danger: #ff0000;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(rgba(0, 243, 255, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+            color: white; font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100vh; margin: 0; overflow: hidden;
+            transition: background 0.3s ease;
+        }
+
+        /* أنيميشن هزة الشاشة */
+        @keyframes ultraShake {
+            0% { transform: translate(0,0); }
+            10% { transform: translate(-5px, -5px); }
+            30% { transform: translate(5px, 5px); }
+            50% { transform: translate(-5px, 5px); }
+            70% { transform: translate(5px, -5px); }
+            100% { transform: translate(0,0); }
+        }
+        .blunder-active { 
+            animation: ultraShake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+            background-color: rgba(255, 0, 0, 0.15) !important;
+        }
+
+        .live-commentary {
+            height: 50px; font-size: 1.4rem; font-weight: 900;
+            text-align: center; margin-bottom: 15px;
+            text-shadow: 0 0 15px var(--neon-blue);
+            transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .stage {
+            position: relative; width: 350px; height: 350px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .line { position: absolute; background: var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); z-index: 1; border-radius: 10px; }
+        .v-line { width: 4px; height: 0; top: 0; animation: drawV 0.8s forwards; }
+        .h-line { height: 4px; width: 0; left: 0; animation: drawH 0.8s forwards; }
+        .v1 { left: 33.3%; animation-delay: 0.5s; }
+        .v2 { left: 66.6%; animation-delay: 1.2s; }
+        .h1 { top: 33.3%; animation-delay: 1.9s; }
+        .h2 { top: 66.6%; animation-delay: 2.6s; }
+
+        @keyframes drawV { to { height: 100%; } }
+        @keyframes drawH { to { width: 100%; } }
+
+        .game-grid {
+            position: absolute; display: grid; grid-template-columns: repeat(3, 105px);
+            grid-template-rows: repeat(3, 105px); gap: 12px; z-index: 10;
+            opacity: 0; animation: fadeIn 0.8s forwards; animation-delay: 3.5s;
+        }
+
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        .macro-cell {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 5px;
+            border-radius: 10px; position: relative; border: 2px solid transparent; transition: 0.3s;
+        }
+
+        /* --- التعديل الأول: الرمز الكبير عند فوز المربع (Ghost Effect) --- */
+        .big-symbol {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 70px; font-weight: bold; z-index: 20;
+            
+            /* تم شيل الخلفية السوداء وجعلها شفافة */
+            background: transparent !important; 
+            
+            border-radius: 8px;
+            
+            /* إضافة دي عشان تقدر تدوس على أي حاجة وراه لو حبيت */
+            pointer-events: none; 
+            
+            animation: popSymbol 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popSymbol { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .active-macro { 
+            border: 2px solid var(--neon-pink) !important; 
+            box-shadow: 0 0 25px var(--neon-pink);
+        }
+
+        .micro-cell {
+            background: #111421; width: 100%; height: 100%; display: flex; align-items: center;
+            justify-content: center; font-size: 16px; font-weight: bold; cursor: pointer;
+            border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);
+            transform: scale(0); animation: popIn 0.4s forwards;
+            
+            /* لإضافة تنعيم عند تغيير الشفافية */
+            transition: opacity 0.3s ease; 
+        }
+        @keyframes popIn { to { transform: scale(1); } }
+
+        .color-X { color: var(--neon-pink); text-shadow: 0 0 10px var(--neon-pink); }
+        .color-O { color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); }
+
+        /* Modal والزراير الجديدة */
+        #analysisModal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95); z-index: 100; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            backdrop-filter: blur(15px);
+        }
+        .analysis-card { background: #1a1d2e; padding: 40px; border-radius: 25px; border: 2px solid var(--neon-blue); text-align: center; }
+        
+        /* --- التعديل الثاني: حاوية الزراير الجديدة --- */
+        .modal-btns-container {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 25px;
+        }
+        
+        /* استايل الزراير الجديدة */
+        .btn-action {
+            padding: 12px 25px;
+            border: 2px solid var(--neon-blue);
+            background: transparent;
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            text-decoration: none; /* عشان لو استخدمنا <a> */
+            font-size: 0.9rem;
+        }
+        
+        .btn-action:hover {
+            background: var(--neon-blue);
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+        
+        /* تمييز زرار الـ Play Again باللون البينك */
+        .btn-rematch {
+            background: var(--neon-pink);
+            border: none;
+            color: black;
+        }
+        
+        .btn-rematch:hover {
+            background: #fff; /* أبيض صريح عند الهوفر */
+            box-shadow: 0 0 15px var(--neon-pink);
+            color: black;
+        }
+        
+   </style>
+</head>
+<body>
+
+    <div class="live-commentary" id="commentary">INITIALIZING...</div>
+
+    <div class="stage">
+        <div class="line v-line v1"></div>
+        <div class="line v-line v2"></div>
+        <div class="line h-line h1"></div>
+        <div class="line h-line h2"></div>
+        <div class="game-grid" id="mainGrid"></div>
+    </div>
+
+    <div id="analysisModal">
+        <div class="analysis-card">
+            <h1 id="winStatus" style="font-size: 2.5rem;">GAME OVER</h1>
+            <div style="margin: 20px 0;">
+                <p>X Accuracy: <span id="scoreX" class="color-X" style="font-size: 2rem;">0%</span></p>
+                <p>O Accuracy: <span id="scoreO" class="color-O" style="font-size: 2rem;">0%</span></p>
+            </div>
+            <p id="matchCommentary" style="color: var(--neon-blue); font-weight: bold;"></p>
+            
+            <div class="modal-btns-container">
+                <button class="btn-action btn-rematch" onclick="location.reload()">PLAY AGAIN</button>
+                <a href="Bbb.html" class="btn-action">MAIN MENU</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+      // قراءة المستوى من الرابط (URL)
+const urlParams = new URLSearchParams(window.location.search);
+const difficulty = urlParams.get('diff') || 'beginner'; // الافتراضي سهل
+const isAI = urlParams.get('mode') === 'ai';
+      const hitSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3');
+hitSound.volume = 0.5;
+
+        const grid = document.getElementById('mainGrid');
+        const comm = document.getElementById('commentary');
+        let currentPlayer = 'X', nextMacro = -1;
+        let board = Array.from({length: 9}, () => Array(9).fill(''));
+        let winners = Array(9).fill('');
+        let stats = { X: { moves: 0, brilliant: 0, blunders: 0 }, O: { moves: 0, brilliant: 0, blunders: 0 } };
+
+        // قاموس الجمل المتطور
+        const messages = {
+            start: ["LET'S SEE WHAT YOU GOT!", "SHOW ME YOUR BEST!", "X STARTS THE CHAOS"],
+            normal: ["Nice move.", "Simple, yet effective.", "I see you...", "Developing the board."],
+            brilliant: ["!! GENIUS MOVE!", "X IS COOKING!", "O IS ON FIRE!", "UNSTOPPABLE!"],
+            blunder: ["?? WHAT WAS THAT?!", "CARDIAC ARREST!", "YOU GAVE IT AWAY!", "R.I.P LOGIC!"],
+            danger: ["One move left...", "Checkmate incoming?", "Someone is sweating!", "END IS NEAR!"]
+        };
+
+        function init() {
+            for (let i = 0; i < 9; i++) {
+                const macro = document.createElement('div');
+                macro.className = 'macro-cell';
+                macro.id = `m-${i}`;
+                for (let j = 0; j < 9; j++) {
+                    const micro = document.createElement('div');
+                    micro.className = 'micro-cell';
+                    micro.style.animationDelay = (3.6 + (i*0.05)) + 's';
+                    micro.onclick = () => play(i, j);
+                    macro.appendChild(micro);
+                }
+                grid.appendChild(macro);
+            }
+            setTimeout(() => { 
+                setComm(messages.start[Math.floor(Math.random()*messages.start.length)]);
+                updateUI(); 
+            }, 4000);
+        }
+
+        function setComm(text, type = 'normal') {
+            comm.innerText = text;
+            comm.style.transform = "scale(1.2)";
+            setTimeout(() => comm.style.transform = "scale(1)", 200);
+            
+            if(type === 'blunder') {
+                comm.style.color = 'var(--danger)';
+                comm.style.textShadow = '0 0 20px var(--danger)';
+            } else {
+                comm.style.color = currentPlayer === 'X' ? 'var(--neon-pink)' : 'var(--neon-blue)';
+                comm.style.textShadow = `0 0 15px ${comm.style.color}`;
+            }
+        }
+
+        function play(mac, mic) {
+    // السطرين دول بس اللي تضيفهم في الأول
+    hitSound.currentTime = 0;
+    hitSound.play().catch(() => {}); 
+ 
+            if (board[mac][mic] !== '' || winners[mac] !== '' || (nextMacro !== -1 && nextMacro !== mac)) return;
+
+            stats[currentPlayer].moves++;
+            let moveType = 'normal';
+            
+            // تحليل البلندر: لو بعت الخصم لمربع هو أصلاً كسبان فيه أو مربع فاضي تماماً ليه
+            if (winners[mic] !== '') {
+                moveType = 'blunder';
+                stats[currentPlayer].blunders++;
+                triggerBlunderUI();
+                
+        setTimeout(aiMove, 500);
+            }
+
+            board[mac][mic] = currentPlayer;
+            const target = document.querySelectorAll(`#m-${mac} .micro-cell`)[mic];
+            target.innerText = currentPlayer;
+            target.className = `micro-cell color-${currentPlayer}`;
+
+            // --- التعديل الرابع: تحليل البريليانت (تفعيل الـ Ghost Effect في الـ JS) ---
+            if (checkWin(board[mac], currentPlayer)) {
+                winners[mac] = currentPlayer;
+                stats[currentPlayer].brilliant++;
+                moveType = 'brilliant';
+                
+                const macroEl = document.getElementById(`m-${mac}`);
+
+                // 1. أهم خطوة: ندي شفافية للخلايا الصغيرة عشان متختفيش
+                macroEl.querySelectorAll('.micro-cell').forEach(cell => {
+                    cell.style.opacity = '0.15'; 
+                });
+
+                // 2. نضيف الرمز الكبير "فوقيهم" باستخدام += بدل =
+                // ونستخدم الكلاس اللي عملناه في الـ CSS عشان الكود يبقى أنظف
+                if(!macroEl.querySelector('.big-symbol')) {
+                    macroEl.innerHTML += `<div class="big-symbol color-${currentPlayer}">${currentPlayer}</div>`;
+                }
+            }
+
+            // تحديث الرسالة بناءً على نوع اللعبة
+            if (moveType === 'normal' && checkWin(winners, currentPlayer === 'X' ? 'O' : 'X')) moveType = 'danger';
+            // تغيير لون توهج الخلفية حسب الللاعبي أزرق نيون لـ O
+// التبديل بين الأبيض والبنفسجي
+if (currentPlayer === 'X') {
+    // ضي أبيض نيون (White Glow)
+    document.body.style.boxShadow = "inset 0 0 120px rgba(255, 255, 255, 0.1)"; 
+} else {
+    // ضي بنفسجي (Purple Glow)
+    document.body.style.boxShadow = "inset 0 0 120px rgba(157, 0, 255, 0.2)"; 
+}
+
+
+            const pool = messages[moveType];
+            setComm(pool[Math.floor(Math.random()*pool.length)], moveType);
+
+            nextMacro = winners[mic] === '' ? mic : -1;
+            
+            if (checkWin(winners, currentPlayer)) {
+                setTimeout(() => showAnalysis(currentPlayer), 800);
+            } else {
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                updateUI();
+            }
+        }
+
+        function triggerBlunderUI() {
+            document.body.classList.add('blunder-active');
+            setTimeout(() => document.body.classList.remove('blunder-active'), 500);
+        }
+
+        function showAnalysis(winner) {
+            document.getElementById('analysisModal').style.display = 'flex';
+            document.getElementById('winStatus').innerText = winner + " REIGNS SUPREME!";
+            
+            const calc = (p) => Math.max(0, Math.min(100, 70 + (stats[p].brilliant * 12) - (stats[p].blunders * 25)));
+            document.getElementById('scoreX').innerText = calc('X') + "%";
+            document.getElementById('scoreO').innerText = calc('O') + "%";
+            
+            let finalMsg = (calc('X') > 80 || calc('O') > 80) ? "Masterclass performance!" : "Pure luck, or pure skill?";
+            document.getElementById('matchCommentary').innerText = finalMsg;
+        }
+
+        function checkWin(b, p) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return lines.some(l => l.every(i => b[i] === p));
+        }
+
+        function updateUI() {
+            document.querySelectorAll('.macro-cell').forEach((el, i) => {
+                el.classList.remove('active-macro');
+                if ((nextMacro === -1 || nextMacro === i) && winners[i] === '') el.classList.add('active-macro');
+            });
+        }
+
+        init();
+        // --- مخ الـ AI المرعب ---
+    </script>
+</body>
+</html>
